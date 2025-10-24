@@ -8,7 +8,7 @@ export default defineConfig({
     cesium(),
   ],
   base: './',
-  
+
   server: {
     port: 5173, // 设置服务启动端口号
     open: true, // 设置服务启动时是否自动打开浏览器
@@ -22,7 +22,7 @@ export default defineConfig({
 
         rewrite: (path) => path.replace(/^\/top/, ""),
       },
-       "/wall": {
+      "/wall": {
         target: 'http://localhost:5173/material/wall',
         changeOrigin: true,
 

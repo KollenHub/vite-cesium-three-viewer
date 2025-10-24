@@ -43,6 +43,8 @@
       </div>
       <div class="tool-item">
         <el-button type="primary" size="default" @click="invokeLoadTexture">加载纹理</el-button>
+        <el-button type="primary" size="default" @click="invokeCreateFromJson">测试Json数据</el-button>
+        <el-button type="primary" size="default" @click="TestCreate">测试数据</el-button>
       </div>
     </div>
   </div>
@@ -62,13 +64,16 @@ import ThreeToCesium from "three-to-cesium";
 import * as THREE from "three";
 import { GLTFExporter, GLTFLoader, OBJExporter, type GLTF } from "three/examples/jsm/Addons.js";
 import shp from "shpjs";
-import { PrimitiveCollectionType, ShpDrawUtils, type ExPrimitiveCollection } from "../utils/ShpDrawUtils";
+import { PrimitiveCollectionType, ShpDrawUtils, type BuildingOption, type ExPrimitiveCollection } from "../utils/ShpDrawUtils";
 import * as threeConverter from "../utils/Cesium2Three"
+import { testGeojson } from "../Test"
+import { Const } from "three/tsl";
 let viewer: Cesium.Viewer | null = null;
 let pickRegion: PickRegion | null = null;
 let sceneIntegrator: any | null = null;
 let existPrimitives: ExPrimitiveCollection = new Cesium.PrimitiveCollection;
 let shpDrawer = new ShpDrawUtils()
+
 const isLoading = ref(false)
 
 const store = cacheStore();
@@ -149,12 +154,296 @@ const invokeLoadShp = async () => {
   // 加载远程SHP文件
   // try {
   const geojson: any = await shp('/shpfile/shpfile.zip');
+  console.log(geojson);
   // 处理获取到的GeoJSON数据
   // console.log(geojson);
   CreatePrimitiveFromShp(geojson.features)
   // } catch (error) {
   //   console.error('加载SHP文件失败:', error);
   // }
+}
+
+
+const TestCreate = () => {
+
+  const features = [
+    {
+      "geometry": {
+        "coordinates": [
+          [
+            [
+              121.42699783200565,
+              31.204923844840334
+            ],
+            [
+              121.42703933398202,
+              31.205053980306467
+            ],
+            [
+              121.4267350350802,
+              31.20512497470058
+            ],
+            [
+              121.42669353310383,
+              31.20499483923445
+            ],
+            [
+              121.42699783200565,
+              31.204923844840334
+            ]
+          ]
+        ],
+        "type": "Polygon"
+      },
+      "type": "Feature",
+      "properties": {
+        "elevation": 0,
+        "area": 450,
+        "useType": "居住",
+        "height": 15
+      }
+    },
+    {
+      "geometry": {
+        "coordinates": [
+          [
+            [
+              121.42668579697856,
+              31.204996087578376
+            ],
+            [
+              121.42671899855966,
+              31.20510019595128
+            ],
+            [
+              121.42626691113112,
+              31.20520567011791
+            ],
+            [
+              121.42623370955003,
+              31.205101561745003
+            ],
+            [
+              121.42668579697856,
+              31.204996087578376
+            ]
+          ]
+        ],
+        "type": "Polygon"
+      },
+      "type": "Feature",
+      "properties": {
+        "elevation": 0,
+        "area": 534.84,
+        "useType": "居住",
+        "height": 9
+      }
+    },
+    {
+      "geometry": {
+        "coordinates": [
+          [
+            [
+              121.4270997053951,
+              31.205333719310286
+            ],
+            [
+              121.42713166072382,
+              31.20544738397693
+            ],
+            [
+              121.4266836105261,
+              31.205539533914532
+            ],
+            [
+              121.42665165519738,
+              31.205425869247886
+            ],
+            [
+              121.4270997053951,
+              31.205333719310286
+            ]
+          ]
+        ],
+        "type": "Polygon"
+      },
+      "type": "Feature",
+      "properties": {
+        "elevation": 0,
+        "area": 569.79,
+        "useType": "居住",
+        "height": 54
+      }
+    },
+    {
+      "geometry": {
+        "coordinates": [
+          [
+            [
+              121.42666647975672,
+              31.205393975926082
+            ],
+            [
+              121.42670580939208,
+              31.205533870900414
+            ],
+            [
+              121.42639913458386,
+              31.20559694433412
+            ],
+            [
+              121.4263598049485,
+              31.205457049359783
+            ],
+            [
+              121.42666647975672,
+              31.205393975926082
+            ]
+          ]
+        ],
+        "type": "Polygon"
+      },
+      "type": "Feature",
+      "properties": {
+        "elevation": 0,
+        "area": 480,
+        "useType": "居住",
+        "height": 66
+      }
+    },
+    {
+      "geometry": {
+        "coordinates": [
+          [
+            [
+              121.42700250670855,
+              31.205263258624967
+            ],
+            [
+              121.42697217307133,
+              31.20514185612849
+            ],
+            [
+              121.42638145565677,
+              31.205274074250173
+            ],
+            [
+              121.42642380828255,
+              31.205388133642007
+            ],
+            [
+              121.42700250670855,
+              31.205263258624967
+            ]
+          ]
+        ],
+        "type": "Polygon"
+      },
+      "type": "Feature",
+      "properties": {
+        "elevation": 0,
+        "area": 750.3260507583618,
+        "useType": "绿地",
+        "height": 0.5
+      }
+    },
+    {
+      "geometry": {
+        "coordinates": [
+          [
+            [
+              121.42684450045348,
+              31.20550644387943
+            ],
+            [
+              121.4266836105261,
+              31.205539533914532
+            ],
+            [
+              121.42665165519738,
+              31.205425869247886
+            ],
+            [
+              121.42681254512476,
+              31.205392779212783
+            ],
+            [
+              121.42684450045348,
+              31.20550644387943
+            ]
+          ]
+        ],
+        "type": "Polygon"
+      },
+      "type": "Feature",
+      "properties": {
+        "elevation": 54,
+        "area": 204.60458440152055,
+        "useType": "居住",
+        "height": 57
+      }
+    }
+  ]
+
+  existPrimitives.removeAll();
+
+  const centers: any[] = []
+  for (let i = 0; i < features.length; i++) {
+    const buildingOpt: BuildingOption = {
+      id: shpDrawer.generateId(),
+      height: features[i].properties.height,
+      elevation: features[i].properties.elevation,
+      color: Cesium.Color.fromCssColorString(features[i].properties.useType === '绿地' ? 'rgb(86, 187, 107)' : '#FFFFFF'),
+      shawdow: Cesium.ShadowMode.ENABLED,
+    }
+
+    // if (i % 3 == 0) {
+    //   buildingOpt.facadeTex = `/wall/0${i % 5 + 1}.jpg`
+    //   buildingOpt.rooftopTex = `/top/0${i % 5 + 1}.png`
+    //   buildingOpt.facadeURepeat = 10;
+    //   buildingOpt.rooftopURepeat = 10;
+    //   buildingOpt.rooftopVRepeat = 10;
+    //   buildingOpt.floor = Math.ceil(features[i].properties.height / 3)
+    // }
+
+    const result = shpDrawer.createPrimitiveFromGeoJSON(features[i].geometry, buildingOpt)
+
+    if (result) {
+      existPrimitives.add(result)
+      centers.push(result.center)
+      viewer?.scene.primitives.add(result)
+    }
+  }
+
+  const totalCenter = Cesium.BoundingSphere.fromPoints(centers).center;
+
+  // 计算本地 ENU 变换矩阵
+  const localTransform = Cesium.Transforms.eastNorthUpToFixedFrame(totalCenter);
+
+  //回退数据
+  //半径
+  const radius = 500;
+  //回退倍数
+  const scale = 1.5;
+
+
+  //计算新的位置
+  const newCartesian = Cesium.Matrix4.multiplyByPoint(localTransform, new Cesium.Cartesian3(0, -radius * scale, radius * scale), new Cesium.Cartesian3());
+
+  const totalCenterCartographic = Cesium.Cartographic.fromCartesian(newCartesian)
+  totalCenterCartographic.height = 500
+
+  viewer?.scene.camera.flyTo({
+    orientation: {
+      heading: Cesium.Math.toRadians(0),
+      pitch: Cesium.Math.toRadians(-30),
+      roll: 0
+    },
+    destination: Cesium.Cartesian3.fromRadians(totalCenterCartographic.longitude, totalCenterCartographic.latitude, totalCenterCartographic.height)
+  })
+
+  console.log(existPrimitives)
+
 }
 
 
@@ -203,7 +492,8 @@ const invokeAddPrimitive = () => {
 
 const invokeSavePrimitiveWithMaterial = async () => {
   const threeScene = new THREE.Scene();
-  const origin = Cesium.Cartesian3.fromDegrees(114.226427, 22.686409, 0)
+  const origin = Cesium.Cartesian3.fromDegrees(121.42668579697856,
+    31.204996087578376, 0)
 
   let threeObjs = await threeConverter.MeshConvert(origin, existPrimitives)
 
@@ -214,7 +504,25 @@ const invokeSavePrimitiveWithMaterial = async () => {
 
 }
 
+const invokeCreateFromJson = () => {
 
+  console.log(testGeojson)
+  for (let i = 0; i < testGeojson.data[0].features.length; i++) {
+    if (i % 3 == 0) {
+      testGeojson.data[0].features[i].properties.imgWallUrl = `/wall/0${i % 5 + 1}.jpg`
+      testGeojson.data[0].features[i].properties.imgHousetopUrl = `/top/0${i % 5 + 1}.png`
+      testGeojson.data[0].features[i].properties.uRepeat = 10;
+    }
+
+    const result = shpDrawer.createPrimitiveFromGeoJSON(testGeojson.data[0].features[i].geometry, testGeojson.data[0].features[i].properties)
+
+    if (result) {
+      viewer?.scene.primitives.add(result)
+      existPrimitives.add(result)
+
+    }
+  }
+}
 
 // const invokeSavePrimitiveWithMaterial = async () => {
 //   let origin: Cesium.Cartesian3 | undefined = undefined;
@@ -538,7 +846,7 @@ const onFinishPickRectangle = (points: Cesium.Cartesian3[]) => {
 
   const primitive = createPrimitive(points);
 
-  generatePrimitives.push(primitive);
+  // generatePrimitives.push(primitive);
 
   // analyzePolygonRelation(points)
 
