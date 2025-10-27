@@ -80,10 +80,10 @@ const MeshConvert = async (origin: Cesium.Cartesian3, primitives: ExPrimitiveCol
                 }
             }
         }
-        else if (primitives.type == PrimitiveCollectionType.Group||primitives.type == PrimitiveCollectionType.MultiGroup) {
-            let group=new THREE.Group();
-            for (let i = 0; i < primitives.length; i++) { 
-                const objs= await MeshConvert(origin, primitives.get(i))
+        else if (primitives.type == PrimitiveCollectionType.Group || primitives.type == PrimitiveCollectionType.MultiGroup) {
+            let group = new THREE.Group();
+            for (let i = 0; i < primitives.length; i++) {
+                const objs = await MeshConvert(origin, primitives.get(i))
                 group.add(...objs)
             }
             threeObjects.push(group)
@@ -114,9 +114,10 @@ const GeomConvert = (origin: Cesium.Cartesian3, geometry: Cesium.Geometry): THRE
         for (let i = 0; i < geometry.attributes.position!.values.length; i += 3) {
 
             const result = Cesium.Matrix4.multiplyByPoint(matrix, new Cesium.Cartesian3(geometry.attributes.position!.values[i], geometry.attributes.position!.values[i + 1], geometry.attributes.position!.values[i + 2]), new Cesium.Cartesian3())
+            //本来在Ceisum是Z轴朝上的，转换到Three要Y轴朝上，不然会颠倒
             vertices[i] = result.x;
-            vertices[i + 1] = result.y;
-            vertices[i + 2] = result.z;
+            vertices[i + 1] = result.z;
+            vertices[i + 2] = - result.y;
         }
         threeGeom.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
     }
@@ -178,4 +179,4 @@ const MaterialConvert = async (material: Cesium.Material): Promise<THREE.Materia
 
 }
 
-export { LoadTextureAsync,MeshConvert,GeomConvert, MaterialConvert } 
+export { LoadTextureAsync, MeshConvert, GeomConvert, MaterialConvert } 
