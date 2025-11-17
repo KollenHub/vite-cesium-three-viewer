@@ -1,5 +1,4 @@
 import * as Cesium from "cesium";
-import { type ExPrimitiveCollection } from "./ShpDrawUtils";
 
 /*
 搭配ShpDrawUtils.ts使用
@@ -7,9 +6,9 @@ import { type ExPrimitiveCollection } from "./ShpDrawUtils";
 
 使用示例
 
-let existPrimitives: ExPrimitiveCollection = new Cesium.PrimitiveCollection;
-let primitivePicker = new PrimitiveCollectionPicker(existPrimitives)
-viewer.scene.primitives.add(existPrimitives,Cesium.Color.YELLOW,SelectOptions.Replace);
+let existPrimitives = new Cesium.PrimitiveCollection;
+let primitivePicker = new PrimitiveCollectionPicker(existPrimitives,Cesium.Color.YELLOW,SelectOptions.Replace)
+viewer.scene.primitives.add(existPrimitives);
 
 //可以通过setSelectOptions和setColor来调整是否累加选中，以及选中颜色
 //可以通过clearSelection来取消选中
@@ -35,12 +34,12 @@ export enum SelectOptions {
 
 
 export class PrimitiveCollectionPicker {
-    _pickedPrimitives: ExPrimitiveCollection;
-    _originPrimitiveCollection: ExPrimitiveCollection;
+    _pickedPrimitives: Cesium.PrimitiveCollection;
+    _originPrimitiveCollection: Cesium.PrimitiveCollection;
     _defaultColor: Cesium.Color;
     _selectOptions: SelectOptions;
 
-    constructor(primitiveCollection: ExPrimitiveCollection, heightlightColor?: Cesium.Color, selectOptions: SelectOptions = SelectOptions.Replace) {
+    constructor(primitiveCollection: Cesium.PrimitiveCollection, heightlightColor?: Cesium.Color, selectOptions: SelectOptions = SelectOptions.Replace) {
         this._defaultColor = heightlightColor ?? Cesium.Color.fromCssColorString("#ff0000").withAlpha(1);
         this._originPrimitiveCollection = primitiveCollection;
         this._pickedPrimitives = new Cesium.PrimitiveCollection();
@@ -70,7 +69,7 @@ export class PrimitiveCollectionPicker {
         }
     }
 
-    #selectRecursive(primitive: ExPrimitiveCollection | Cesium.Primitive) {
+    #selectRecursive(primitive: Cesium.PrimitiveCollection | Cesium.Primitive) {
         if (primitive instanceof Cesium.Primitive) {
             console.log("primitive: select");
             primitive.appearance.material.uniforms.color = this._defaultColor;
@@ -90,7 +89,7 @@ export class PrimitiveCollectionPicker {
         this._pickedPrimitives = new Cesium.PrimitiveCollection();
     }
 
-    #resetColor(primitive: ExPrimitiveCollection | Cesium.Primitive) {
+    #resetColor(primitive: Cesium.PrimitiveCollection | Cesium.Primitive) {
         if (primitive instanceof Cesium.Primitive) {
             console.log("primitive: reset", (primitive as any).options?.color);
             primitive.appearance.material.uniforms.color = (primitive as any).options?.color;

@@ -105,9 +105,6 @@ onMounted(() => {
   viewer?.scene.primitives.add(existPrimitives);
   primitivePicker = new PrimitiveCollectionPicker(existPrimitives)
   openSelectEntity();
-
-
-
 })
 
 
