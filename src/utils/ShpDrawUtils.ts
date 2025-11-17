@@ -14,10 +14,12 @@ import * as Cesium from 'cesium';
  * @property {number} [rooftopURepeat] - 屋顶材质纹理的U轴重复次数
  * @property {number} [color] - 颜色
  * @property {number} [elevation] - 底部高层
+ * @property {Cesium.ShadowMode} [shawdow] - 阴影模式
+ * @property {number} [lineWidth] - 线宽
  **/
 export interface BuildingOption {
     id?: string;
-    height: number;
+    height?: number;
     floor?: number;
     facadeTex?: string;
     facadeURepeat?: number;
@@ -27,10 +29,13 @@ export interface BuildingOption {
     color?: Cesium.Color;
     elevation?: number;
     shawdow?: Cesium.ShadowMode;
+    lineWidth?: number;
+    properties?: any;
 }
 
 export const enum PrimitiveCollectionType {
     Collection,
+    Single,
     Group,
     MultiGroup,
 }
@@ -40,6 +45,7 @@ export interface ExPrimitiveCollection extends Cesium.PrimitiveCollection {
     id?: string;
     type?: PrimitiveCollectionType;
     center?: Cesium.Cartesian3;
+    options?: any;
 }
 
 
@@ -83,18 +89,77 @@ export class ShpDrawUtils {
  */
     createPrimitiveFromGeoJSON = (geometry: any, option: BuildingOption): ExPrimitiveCollection | null => {
         const { type, coordinates } = geometry;
-
+        option.id = option.id || this.generateId();
         switch (type) {
             case 'Polygon':
                 return this.createPolygonPrimitive(coordinates, option);
             case 'MultiPolygon':
                 return this.createMultiPolygonPrimitive(coordinates, option);
-                break;
+            case 'LineString':
+                return this.createLineStringPrimitive(coordinates, option);
+            case "MultiLineString":
+                return this.createMultiLineStringPrimitive(coordinates, option);
             default:
                 console.warn('未知的几何类型:', type);
                 return null;
         }
 
+    }
+
+    createLineStringPrimitive = (coordinates: Array<Array<any>>, option: BuildingOption) => {
+        // 将GeoJSON坐标转换为Cesium Cartesian3数组
+        const positions = this.convertCoordinatesToCartesian3(coordinates);
+
+        var polylineGeometryInst = new Cesium.GeometryInstance({
+            geometry: new Cesium.PolylineGeometry({
+                positions: positions,
+                width: 10.0,
+            }),
+        });
+        //定义外观
+        var polylineAppearance = new Cesium.PolylineMaterialAppearance({
+            material: Cesium.Material.fromType("Color", {
+                color: option.color ?? this._defaultColor,
+            }),
+        });
+
+        //创建Primitive
+        var polyline: any = new Cesium.Primitive({
+            geometryInstances: polylineGeometryInst,
+            appearance: polylineAppearance,
+        });
+
+        //挂载数据
+        polyline.options = option
+
+        const pCollection: ExPrimitiveCollection = new Cesium.PrimitiveCollection()
+        pCollection.add(polyline)
+        pCollection.type = PrimitiveCollectionType.Single
+        pCollection.center = this.calcCenter(positions)
+        pCollection.options = option
+
+        return pCollection;
+    }
+
+    createMultiLineStringPrimitive = (coordinates: Array<Array<Array<any>>>, option: BuildingOption) => {
+        // 将GeoJSON坐标转换为Cesium Cartesian3数组
+        const primitiveCollection: ExPrimitiveCollection = new Cesium.PrimitiveCollection();
+        const centers: Cesium.Cartesian3[] = []
+        coordinates.forEach((lineString, index) => {
+            option.id = `${option.id || 'multipolygon'}-${index}`
+            const linePrimitive = this.createLineStringPrimitive(
+                lineString,
+                option
+            );
+            if (linePrimitive) {
+                primitiveCollection.add(linePrimitive.get(0));
+                centers.push(linePrimitive.center ?? Cesium.Cartesian3.ZERO)
+            }
+        });
+        primitiveCollection.type = PrimitiveCollectionType.Group
+        primitiveCollection.center = this.calcCenter(centers)
+        primitiveCollection.options = option
+        return primitiveCollection;
     }
 
     /**
@@ -104,6 +169,9 @@ export class ShpDrawUtils {
      * @returns {Cesium.Primitive}
      */
     createPolygonPrimitive = (coordinates: Array<Array<any>>, option: BuildingOption) => {
+
+        const realHeight = option.height ?? 10;
+
         // 将GeoJSON坐标转换为Cesium Cartesian3数组
         const positions = this.convertCoordinatesToCartesian3(coordinates[0]);
 
@@ -118,7 +186,7 @@ export class ShpDrawUtils {
             geometry: new Cesium.WallGeometry({
                 positions: positions,
                 maximumHeights: new Array(positions.length).fill(
-                    Number((option.elevation ?? 0) + option.height)
+                    Number((option.elevation ?? 0) + realHeight)
                 ),
                 minimumHeights: new Array(positions.length).fill(option.elevation ?? 0),
             }),
@@ -130,7 +198,7 @@ export class ShpDrawUtils {
                 geometry: new Cesium.WallGeometry({
                     positions: hole,
                     maximumHeights: new Array(hole.length).fill(
-                        Number((option.elevation ?? 0) + option.height)
+                        Number((option.elevation ?? 0) + realHeight)
                     ),
                     minimumHeights: new Array(hole.length).fill(option.elevation ?? 0),
                 }),
@@ -139,7 +207,7 @@ export class ShpDrawUtils {
         });
 
         // 根据几何实例创建图元
-        const polygonGeometryh = new Cesium.Primitive({
+        const polygonGeometryh: any = new Cesium.Primitive({
             geometryInstances: [...insideInstance, outLineInstance], //可以是实例数组
             appearance: new Cesium.MaterialAppearance({
                 material: Cesium.Material.fromType("Color", {
@@ -149,6 +217,8 @@ export class ShpDrawUtils {
             releaseGeometryInstances: false,
         })
 
+        polygonGeometryh.options = option
+
         if (option.shawdow) {
             polygonGeometryh.shadows = option.shawdow;
         }
@@ -156,14 +226,14 @@ export class ShpDrawUtils {
         const polygonHierarchy = new Cesium.PolygonHierarchy(positions, holes.map(hole => new Cesium.PolygonHierarchy(hole)))
         let polygonGeometryLine = new Cesium.PolygonGeometry({
             polygonHierarchy: polygonHierarchy,
-            height: option.height + (option.elevation ?? 0),
-            extrudedHeight: option.height + (option.elevation ?? 0) + 0.1,
+            height: realHeight + (option.elevation ?? 0),
+            extrudedHeight: realHeight + (option.elevation ?? 0) + 0.1,
         })
         // var pCenter = Cesium.BoundingSphere.fromPoints(
         //     polygonHierarchy.positions
         // ).center
 
-        let polygonTopGeometryh = new Cesium.Primitive({
+        let polygonTopGeometryh: any = new Cesium.Primitive({
             geometryInstances: new Cesium.GeometryInstance({
                 geometry: polygonGeometryLine,
             }),
@@ -180,7 +250,8 @@ export class ShpDrawUtils {
             }),
         })
 
-        
+        polygonTopGeometryh.options = option
+
         if (option.shawdow) {
             polygonTopGeometryh.shadows = option.shawdow;
         }
@@ -217,8 +288,9 @@ export class ShpDrawUtils {
         pCollection.add(polygonGeometryh)
         pCollection.type = PrimitiveCollectionType.Group
         pCollection.center = this.calcCenter(positions)
+        pCollection.options = option
 
-        return pCollection;
+        return pCollection; 
 
     }
 
@@ -250,6 +322,7 @@ export class ShpDrawUtils {
         });
         primitiveCollection.type = PrimitiveCollectionType.MultiGroup
         primitiveCollection.center = this.calcCenter(centers)
+        primitiveCollection.options = option
         return primitiveCollection;
     }
 
@@ -269,32 +342,7 @@ export class ShpDrawUtils {
      * @returns {string}
      */
     generateId = () => {
-        return `shape-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+        return `primitive-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
     }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 }
 

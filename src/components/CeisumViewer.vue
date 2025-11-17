@@ -45,6 +45,10 @@
         <el-button type="primary" size="default" @click="invokeLoadTexture">加载纹理</el-button>
         <el-button type="primary" size="default" @click="invokeCreateFromJson">测试Json数据</el-button>
         <el-button type="primary" size="default" @click="TestCreate">测试数据</el-button>
+        <el-button type="primary" size="default" @click="TestCreateGaoSu">测试高速数据</el-button>
+      </div>
+      <div class="tool-item">
+        <el-button type="primary" size="default" @click="invokeCreateFromCurJson">测试定位数据</el-button>
       </div>
     </div>
   </div>
@@ -65,13 +69,14 @@ import * as THREE from "three";
 import { GLTFExporter, GLTFLoader, OBJExporter, type GLTF } from "three/examples/jsm/Addons.js";
 import shp from "shpjs";
 import { PrimitiveCollectionType, ShpDrawUtils, type BuildingOption, type ExPrimitiveCollection } from "../utils/ShpDrawUtils";
+import { PrimitiveCollectionPicker, SelectOptions } from "../utils/PrimitiveCollectionPicker";
 import * as threeConverter from "../utils/Cesium2Three"
 import { testGeojson } from "../Test"
-import { Const } from "three/tsl";
 let viewer: Cesium.Viewer | null = null;
 let pickRegion: PickRegion | null = null;
 let sceneIntegrator: any | null = null;
 let existPrimitives: ExPrimitiveCollection = new Cesium.PrimitiveCollection;
+let primitivePicker: PrimitiveCollectionPicker | null = null;
 let shpDrawer = new ShpDrawUtils()
 
 const isLoading = ref(false)
@@ -97,7 +102,27 @@ onMounted(() => {
     addTileset(option.value, true);
   }
   existPrimitives.type = PrimitiveCollectionType.Collection
+  viewer?.scene.primitives.add(existPrimitives);
+  primitivePicker = new PrimitiveCollectionPicker(existPrimitives)
+  openSelectEntity();
+
+
+
 })
+
+
+const openSelectEntity = () => {
+  primitivePicker?.setSelectOptions(SelectOptions.Replace)
+  handler?.setInputAction((e: any) => {
+    const pickedObject = viewer?.scene.pick(e.position)
+    if (pickedObject?.primitive?.options?.id) {
+      console.log("pickedObject.options.id", pickedObject?.primitive?.options?.id);
+      primitivePicker?.select(pickedObject.primitive.options.id)
+      // entity.polygon.material = Cesium.Color.fromCssColorString("#27BEDF").withAlpha(0.5)
+    }
+  }, Cesium.ScreenSpaceEventType.LEFT_CLICK)
+}
+
 
 onBeforeUnmount(() => {
   if (pickRegion) {
@@ -109,6 +134,7 @@ onBeforeUnmount(() => {
   if (viewer && !viewer.isDestroyed()) {
     viewer.destroy();
   }
+  handler?.removeInputAction(Cesium.ScreenSpaceEventType.LEFT_CLICK)
 })
 
 
@@ -116,6 +142,90 @@ const invokeLoadTexture = () => {
 
 }
 
+
+const invokeCreateFromCurJson = async () => {
+  fetch('/landAnalyze.json').then(res => {
+    return res.json();
+  }).then(data => {
+
+    console.log(data)
+
+    let caseItem = data
+    // 清空现有图元
+    existPrimitives.removeAll();
+
+    const centers: Array<Cesium.Cartesian3> = [];
+    const features = caseItem.features;
+
+    for (const feature of features) {
+
+      const buildingOpt: BuildingOption = {
+        id: shpDrawer.generateId(),
+        height: feature.properties.height | 10,
+        elevation: 0,
+        color: Cesium.Color.fromCssColorString('#FFFFFF'),
+        shawdow: Cesium.ShadowMode.ENABLED
+      };
+
+      // console.log(buildingOpt)
+
+      const result = shpDrawer.createPrimitiveFromGeoJSON(
+        feature.geometry,
+        buildingOpt
+      );
+
+      if (result) {
+        existPrimitives.add(result);
+        if (result.center)
+          centers.push(result.center);
+      }
+    }
+
+    if (centers.length > 0) {
+      const prj_Origin = Cesium.BoundingSphere.fromPoints(centers).center;
+      flyToPoint(prj_Origin);
+    }
+
+
+
+  }).catch(err => {
+    console.log(err)
+  })
+
+}
+
+
+const flyToPoint = (point: Cesium.Cartesian3) => {
+  // 计算本地 ENU 变换矩阵
+  const localTransform = Cesium.Transforms.eastNorthUpToFixedFrame(point);
+
+  //回退数据
+  //半径
+  const radius = 500;
+  //回退倍数
+  const scale = 1.5;
+
+
+  //计算新的位置
+  const newCartesian = Cesium.Matrix4.multiplyByPoint(localTransform, new Cesium.Cartesian3(0, -radius * scale, radius * scale), new Cesium.Cartesian3());
+
+  const totalCenterCartographic = Cesium.Cartographic.fromCartesian(newCartesian)
+  totalCenterCartographic.height = 500
+
+
+  viewer?.scene.camera.flyTo({
+    orientation: {
+      heading: Cesium.Math.toRadians(0),
+      pitch: Cesium.Math.toRadians(-30),
+      roll: 0
+    },
+    destination: Cesium.Cartesian3.fromRadians(
+      totalCenterCartographic.longitude,
+      totalCenterCartographic.latitude,
+      totalCenterCartographic.height
+    )
+  });
+};
 
 
 let entity: Cesium.Entity | undefined = undefined;
@@ -161,6 +271,107 @@ const invokeLoadShp = async () => {
   // } catch (error) {
   //   console.error('加载SHP文件失败:', error);
   // }
+}
+
+
+const TestCreateGaoSu = () => {
+
+  existPrimitives.removeAll();
+  fetch(`/gaosu.json?${new Date().getTime()}`).then(res => res.json()).then(data => {
+    const centers: any[] = []
+    const features = data.features
+    for (let i = 0; i < features.length; i++) {
+      const buildingOpt: BuildingOption = {
+        id: shpDrawer.generateId(),
+        lineWidth: features[i].properties.width ?? 10,
+        color: Cesium.Color.fromCssColorString('#ff0000')
+      }
+
+      const result = shpDrawer.createPrimitiveFromGeoJSON(features[i].geometry, buildingOpt)
+
+      if (result) {
+        centers.push(result.center)
+        // viewer?.scene.primitives.add(result)
+        existPrimitives.add(result)
+      }
+    }
+
+    const totalCenter = Cesium.BoundingSphere.fromPoints(centers).center;
+
+    // 计算本地 ENU 变换矩阵
+    const localTransform = Cesium.Transforms.eastNorthUpToFixedFrame(totalCenter);
+
+    //回退数据
+    //半径
+    const radius = 500;
+    //回退倍数
+    const scale = 1.5;
+
+
+    //计算新的位置
+    const newCartesian = Cesium.Matrix4.multiplyByPoint(localTransform, new Cesium.Cartesian3(0, -radius * scale, radius * scale), new Cesium.Cartesian3());
+
+    const totalCenterCartographic = Cesium.Cartographic.fromCartesian(newCartesian)
+    totalCenterCartographic.height = 500
+
+    viewer?.scene.camera.flyTo({
+      orientation: {
+        heading: Cesium.Math.toRadians(0),
+        pitch: Cesium.Math.toRadians(-30),
+        roll: 0
+      },
+      destination: Cesium.Cartesian3.fromRadians(totalCenterCartographic.longitude, totalCenterCartographic.latitude, totalCenterCartographic.height)
+    })
+
+
+  })
+
+  // #可以的
+
+  // const polylines = viewer?.scene.primitives.add(new Cesium.PolylineCollection());
+  //   const polyline = polylines.add({
+  //     positions: Cesium.Cartesian3.fromDegreesArray([
+  //       -110.0, 42.0, -85.0, 36.0, -100.0, 25.0, -77.0, 12.0,
+  //     ]),
+  //     width: 10.0,
+  //   });
+
+
+  // //绘制线
+  // //定义几何形状
+  // var polyline = new Cesium.GeometryInstance({
+  //   geometry: new Cesium.PolylineGeometry({
+  //     positions: Cesium.Cartesian3.fromDegreesArray([
+  //       108.0, 31.0, 100.0, 36.0, 105.0, 39.0,
+  //     ]),
+  //     width: 10.0,
+  //   }),
+  // });
+  // //定义外观
+  // var polylineAppearance = new Cesium.PolylineMaterialAppearance({
+  //   material: Cesium.Material.fromType("Color", {
+  //     color: new Cesium.Color(1.0, 1.0, 0.0, 1.0),
+  //   }),
+  // });
+  // //创建Primitive
+  // var addPolylineGeometry = new Cesium.Primitive({
+  //   geometryInstances: polyline,
+  //   appearance: polylineAppearance,
+  // });
+
+  // viewer?.scene.primitives.add(addPolylineGeometry);
+
+
+  //   viewer?.scene.camera.flyTo({
+  //     orientation: {
+  //       heading: Cesium.Math.toRadians(0),
+  //       pitch: Cesium.Math.toRadians(-90),
+  //       roll: 0
+  //     },
+  //     destination: Cesium.Cartesian3.fromDegrees(108.0, 31.0, 100)
+  //   })
+
+
 }
 
 
@@ -411,7 +622,6 @@ const TestCreate = () => {
     if (result) {
       existPrimitives.add(result)
       centers.push(result.center)
-      viewer?.scene.primitives.add(result)
     }
   }
 
@@ -450,6 +660,7 @@ const TestCreate = () => {
 
 const CreatePrimitiveFromShp = (data: any) => {
 
+  existPrimitives.removeAll();
   for (let i = 0; i < data.length; i++) {
     if (i % 3 == 0) {
       data[i].properties.imgWallUrl = `/wall/0${i % 5 + 1}.jpg`
@@ -460,7 +671,7 @@ const CreatePrimitiveFromShp = (data: any) => {
     const result = shpDrawer.createPrimitiveFromGeoJSON(data[i].geometry, data[i].properties)
 
     if (result) {
-      viewer?.scene.primitives.add(result)
+      // viewer?.scene.primitives.add(result)
       existPrimitives.add(result)
 
     }
@@ -507,6 +718,7 @@ const invokeSavePrimitiveWithMaterial = async () => {
 const invokeCreateFromJson = () => {
 
   console.log(testGeojson)
+  existPrimitives.removeAll();
   for (let i = 0; i < testGeojson.data[0].features.length; i++) {
     if (i % 3 == 0) {
       testGeojson.data[0].features[i].properties.imgWallUrl = `/wall/0${i % 5 + 1}.jpg`
@@ -517,7 +729,7 @@ const invokeCreateFromJson = () => {
     const result = shpDrawer.createPrimitiveFromGeoJSON(testGeojson.data[0].features[i].geometry, testGeojson.data[0].features[i].properties)
 
     if (result) {
-      viewer?.scene.primitives.add(result)
+      // viewer?.scene.primitives.add(result)
       existPrimitives.add(result)
 
     }
